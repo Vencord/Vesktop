@@ -8,7 +8,8 @@ import { copyFile, rm } from "fs/promises";
 
 import { BuildContext, BuildOptions, context, Plugin } from "esbuild";
 
-import { includeDirPlugin } from "./includeDirPlugin.mts";
+import { fileImportPlugin } from "./fileImportPlugin.mjs";
+import { includeDirPlugin } from "./includeDirPlugin.mjs";
 import vencordDep from "./vencordDep.mjs";
 
 const isDev = process.argv.includes("--dev");
@@ -172,7 +173,7 @@ await Promise.all([
         jsxFactory: "VencordCreateElement",
         jsxFragment: "VencordFragment",
         external: ["@vencord/types/*"],
-        plugins: [vencordDep, includeDirPlugin("patches", "src/renderer/patches")],
+        plugins: [vencordDep, fileImportPlugin, includeDirPlugin("patches", "src/renderer/patches")],
         footer: { js: "//# sourceURL=VesktopRenderer" }
     })
 ]);
