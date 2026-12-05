@@ -97,13 +97,14 @@ if (isLinux) {
     });
 }
 
-export function openScreenSharePicker(screens: Source[], skipPicker: boolean) {
+export function openScreenSharePicker(screens: Source[], skipPicker: boolean, canShareSystemAudio = false) {
     let didSubmit = false;
     return new Promise<StreamPick>((resolve, reject) => {
         const key = openModal(
             props => (
                 <ModalComponent
                     screens={screens}
+                    canShareSystemAudio={canShareSystemAudio}
                     modalProps={props}
                     submit={async v => {
                         didSubmit = true;
@@ -318,11 +319,13 @@ function StreamSettingsUi({
     source,
     settings,
     setSettings,
+    canShareSystemAudio,
     skipPicker
 }: {
     source: Source;
     settings: StreamSettings;
     setSettings: Dispatch<SetStateAction<StreamSettings>>;
+    canShareSystemAudio: boolean;
     skipPicker: boolean;
 }) {
     const Settings = useSettings();
@@ -408,9 +411,12 @@ function StreamSettingsUi({
                                 a much sharper and clearer image.
                             </Paragraph>
                         </div>
-                        {isWindows && (
+                        {(isWindows || (canShareSystemAudio && source.id.startsWith("screen:"))) && (
                             <FormSwitch
-                                title="Stream With Audio"
+                                title={canShareSystemAudio ? "Share System Audio" : "Stream With Audio"}
+                                description={
+                                    canShareSystemAudio ? "Share sound from other apps on your Mac." : undefined
+                                }
                                 hideBorder
                                 value={settings.audio}
                                 onChange={checked => setSettings(s => ({ ...s, audio: checked }))}
@@ -673,12 +679,14 @@ function AudioSourcePickerLinux({
 
 function ModalComponent({
     screens,
+    canShareSystemAudio,
     modalProps,
     submit,
     close,
     skipPicker
 }: {
     screens: Source[];
+    canShareSystemAudio: boolean;
     modalProps: any;
     submit: (data: StreamPick) => void;
     close: () => void;
@@ -687,7 +695,7 @@ function ModalComponent({
     const [selected, setSelected] = useState<string | undefined>(skipPicker ? screens[0].id : void 0);
     const [settings, setSettings] = useState<StreamSettings>({
         contentHint: "motion",
-        audio: true,
+        audio: isWindows,
         includeSources: "None"
     });
     useVesktopState().screenshareQuality ??= {
@@ -730,6 +738,7 @@ function ModalComponent({
                     source={screens.find(s => s.id === selected)!}
                     settings={settings}
                     setSettings={setSettings}
+                    canShareSystemAudio={canShareSystemAudio}
                     skipPicker={skipPicker}
                 />
             )}
