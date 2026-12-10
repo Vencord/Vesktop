@@ -13,6 +13,7 @@ import {
     dialog,
     Menu,
     MenuItemConstructorOptions,
+    MessageBoxOptions,
     nativeTheme,
     Rectangle,
     screen,
@@ -26,12 +27,12 @@ import type { SettingsStore } from "shared/utils/SettingsStore";
 
 import { createAboutWindow } from "./about";
 import { CommandLine } from "./cli";
-import { BrowserUserAgent, DEFAULT_HEIGHT, DEFAULT_WIDTH, MessageBoxChoice, MIN_HEIGHT, MIN_WIDTH } from "./constants";
+import { BrowserUserAgent, DEFAULT_HEIGHT, DEFAULT_WIDTH, MIN_HEIGHT, MIN_WIDTH } from "./constants";
 import { AppEvents } from "./events";
 import { sendRendererCommand } from "./ipcCommands";
 import { darwinURL } from "./main";
 import { Settings, State, VencordSettings } from "./settings";
-import { createSplashWindow, updateSplashMessage } from "./splash";
+import { createSplashWindow, getSplashWindow, updateSplashMessage } from "./splash";
 import { destroyTray, initTray } from "./tray";
 import { clearData } from "./utils/clearData";
 import { isDiscordUrl } from "./utils/isDiscordUrl";
@@ -479,7 +480,7 @@ function getDeepLinkPath(uri: string | undefined) {
 export function loadUrl(uri: string | undefined) {
     const branch = Settings.store.discordBranch;
     const subdomain = branch === "canary" || branch === "ptb" ? `${branch}.` : "";
-    const path = getDeepLinkPath(uri)?.slice(1) || "app";
+    const path = getDeepLinkPath(uri)?.slice(1) || "channels/@me";
 
     // we do not rely on 'did-finish-load' because it fires even if loadURL fails which triggers early detruction of the splash
     mainWin
@@ -503,20 +504,45 @@ function retryUrl(url: string, description: string) {
     setTimeout(() => loadUrl(url), retryDelay);
 }
 
-async function showStartupError(error: unknown) {
-    const { response } = await dialog.showMessageBox({
+const enum StartupErrorChoice {
+    Repair,
+    Quit,
+    Dismiss
+}
+
+export async function showStartupError(error: unknown) {
+    console.error("Failed to start Vesktop:", error);
+
+    const splash = getSplashWindow();
+    const hasMainWindow = mainWin && !mainWin.isDestroyed();
+    let parent = splash;
+    if (hasMainWindow) {
+        splash?.hide();
+        parent = mainWin;
+    }
+
+    const options: MessageBoxOptions = {
         type: "error",
         message: "Vesktop failed to start",
         detail: `${error}\n\nRepair will re-download Vencord and restart Vesktop.`,
-        buttons: ["Repair", "Quit"],
-        defaultId: MessageBoxChoice.Default,
-        cancelId: MessageBoxChoice.Cancel
-    });
+        buttons: hasMainWindow ? ["Repair", "Quit", "Dismiss"] : ["Repair", "Quit"],
+        defaultId: StartupErrorChoice.Repair,
+        cancelId: hasMainWindow ? StartupErrorChoice.Dismiss : StartupErrorChoice.Quit
+    };
 
-    if (response === MessageBoxChoice.Cancel) return app.exit(1);
+    if (parent) {
+        showWindow(parent);
+    }
+    const { response } = await (parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options));
 
-    updateSplashMessage("Repairing Vencord...");
-    downloadVencordFiles().then(relaunch, showStartupError);
+    if (response === StartupErrorChoice.Quit) {
+        return app.exit(1);
+    }
+
+    if (response === StartupErrorChoice.Repair) {
+        updateSplashMessage("Repairing Vencord...");
+        downloadVencordFiles().then(relaunch, showStartupError);
+    }
 }
 
 export async function createWindows() {
@@ -540,7 +566,6 @@ export async function createWindows() {
 
         mainWin = createMainWindow();
     } catch (err) {
-        console.error("Failed to start Vesktop:", err);
         return showStartupError(err);
     }
 
@@ -570,9 +595,9 @@ export async function createWindows() {
         updateSplashMessage(""); // clear the splash message
 
         // check url to ensure app doesn't loop
-        if (responseCode >= 300 && new URL(url).pathname !== `/app`) {
+        if (responseCode >= 300 && new URL(url).pathname !== `/channels/@me`) {
             loadUrl(undefined);
-            console.warn(`'did-navigate': Caught bad page response: ${responseCode}, redirecting to main app`);
+            console.warn(`'did-navigate': Caught bad page response: ${responseCode}, redirecting to /channels/@me`);
         }
     });
 
