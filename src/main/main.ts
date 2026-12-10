@@ -10,8 +10,9 @@ import "./ipc";
 import "./rpc";
 import "./userAssets";
 import "./vesktopProtocol";
-import { app, BrowserWindow, nativeTheme } from "electron";
 import { readFileSync } from "fs";
+
+import { app, BrowserWindow, nativeTheme } from "electron";
 import { parseShortcutCommand } from "shared/utils/keybind";
 
 // eslint-disable-next-line no-duplicate-imports
