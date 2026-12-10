@@ -18,12 +18,11 @@ import { IpcEvents } from "../shared/IpcEvents";
 import { setBadgeCount } from "./appBadge";
 import { autoStart } from "./autoStart";
 import { enableHardwareAcceleration } from "./main";
-import { mainWin, showStartupError } from "./mainWindow";
+import { focusMainWindow, mainWin, showStartupError } from "./mainWindow";
 import { Settings, State } from "./settings";
 import { handle, handleSync } from "./utils/ipcWrappers";
 import { PopoutWindows } from "./utils/popout";
 import { relaunch } from "./utils/relaunch";
-import { showWindow } from "./utils/showWindow";
 import { isValidVencordInstall } from "./utils/vencordLoader";
 import { VENCORD_FILES_DIR } from "./vencordFilesDir";
 
@@ -89,10 +88,7 @@ function getWindow(e: IpcMainInvokeEvent, key?: string) {
     return key ? PopoutWindows.get(key)! : (BrowserWindow.fromWebContents(e.sender) ?? mainWin);
 }
 
-handle(IpcEvents.FOCUS, () => {
-    showWindow(mainWin);
-    mainWin.setSkipTaskbar(false);
-});
+handle(IpcEvents.FOCUS, focusMainWindow);
 
 handle(IpcEvents.CLOSE, (e, key?: string) => {
     getWindow(e, key).close();
