@@ -35,7 +35,6 @@ export function initKeybinds() {
         });
 }
 
-handle(IpcEvents.KEYBINDS_GET_STATUS, () => status);
 handleSync(IpcEvents.KEYBINDS_GET_SOCKET_PATH, () => SOCKET_PATH);
 handle(IpcEvents.KEYBINDS_RETRY, update);
 handle(IpcEvents.KEYBINDS_REQUEST_PERMISSION, () => {

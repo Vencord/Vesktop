@@ -56,6 +56,10 @@ export function isShortcutAction(action: string): action is ShortcutAction {
     return Object.hasOwn(ACTION_MAP, action);
 }
 
+export function isPushToTalkAction(action: ShortcutAction) {
+    return action === "pushToTalk" || action === "pushToTalkPriority";
+}
+
 /**
  * Parses "action", "action:down" or "action:up", as used by --run-shortcut and the IPC socket.
  * pressed is undefined if the action should be pressed and released
@@ -97,6 +101,7 @@ export interface PortalShortcut {
 export interface KeybindStatus {
     /** "hook" listens to all input (Windows, macOS, X11). "portal" uses the GlobalShortcuts portal (Wayland) */
     backend: "hook" | "portal";
+    hasPushToTalkBind?: boolean;
     error?: string;
     /** macOS only. Accessibility permission is required to listen to input */
     needsPermission?: boolean;

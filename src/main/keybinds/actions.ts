@@ -4,25 +4,33 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-import { IpcCommands } from "shared/IpcEvents";
+import { IpcCommands, IpcEvents } from "shared/IpcEvents";
 import { KeybindStatus, ShortcutAction } from "shared/utils/keybind";
 
 import { IS_WAYLAND } from "../constants";
 import { AppEvents } from "../events";
 import { sendRendererCommand } from "../ipcCommands";
+import { handle } from "../utils/ipcWrappers";
 
 let appLoaded = false;
 AppEvents.on("appLoaded", () => (appLoaded = true));
 
 export let status: KeybindStatus = { backend: IS_WAYLAND ? "portal" : "hook" };
+let statusRequested = false;
+
+handle(IpcEvents.KEYBINDS_GET_STATUS, () => {
+    statusRequested = true;
+    return status;
+});
 
 export function setStatus(newStatus: Omit<KeybindStatus, "backend">) {
     status = { backend: status.backend, ...newStatus };
 
-    if (appLoaded)
+    if (statusRequested) {
         sendRendererCommand(IpcCommands.KEYBINDS_STATUS, status).catch(err =>
             console.error("Failed to send keybind status:", err)
         );
+    }
 }
 
 // Events before Discord is loaded are dropped rather than queued, as they would all fire at once later

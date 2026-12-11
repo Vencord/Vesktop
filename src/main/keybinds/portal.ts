@@ -5,7 +5,7 @@
  */
 
 import type { XDPGlobalShortcuts, XDPGlobalShortcutsEvent } from "libvesktop";
-import { ACTION_DESCRIPTIONS, isShortcutAction, SHORTCUT_ACTIONS } from "shared/utils/keybind";
+import { ACTION_DESCRIPTIONS, isPushToTalkAction, isShortcutAction, SHORTCUT_ACTIONS } from "shared/utils/keybind";
 
 import { createXDPGlobalShortcuts, openGnomeAppSettings } from "../dbus";
 import { setStatus, status, triggerAction } from "./actions";
@@ -30,7 +30,10 @@ function onEvent(...event: XDPGlobalShortcutsEvent) {
                 description: ACTION_DESCRIPTIONS[id],
                 trigger: triggers.get(id) ?? ""
             }));
-            setStatus({ ...status, portalShortcuts, error: undefined });
+            const hasPushToTalkBind = portalShortcuts.some(
+                shortcut => isPushToTalkAction(shortcut.id) && shortcut.trigger !== ""
+            );
+            setStatus({ ...status, portalShortcuts, hasPushToTalkBind, error: undefined });
             break;
         }
         case "shortcut":
@@ -43,7 +46,7 @@ function onEvent(...event: XDPGlobalShortcutsEvent) {
         case "fatal":
             console.error("GlobalShortcuts portal is unavailable:", event[1]);
             stopPortal();
-            setStatus({ ...status, portalState: "unavailable", error: event[1] });
+            setStatus({ portalState: "unavailable", error: event[1] });
             break;
     }
 }

@@ -7,7 +7,7 @@
 import { join } from "path";
 
 import { systemPreferences, utilityProcess } from "electron";
-import { KeyBind, KeybindStatus, ShortcutAction } from "shared/utils/keybind";
+import { isPushToTalkAction, KeyBind, KeybindStatus, ShortcutAction } from "shared/utils/keybind";
 
 import { IS_FLATPAK } from "../constants";
 import { setStatus, triggerAction } from "./actions";
@@ -154,7 +154,7 @@ export function setHookBinds(newBinds: KeyBind[]): Omit<KeybindStatus, "backend"
 
     try {
         stopInput ??= IS_FLATPAK ? startFlatpakHook() : startNativeHook(onInput);
-        return {};
+        return { hasPushToTalkBind: binds.some(bind => isPushToTalkAction(bind.action)) };
     } catch (error) {
         return hookError(error instanceof Error ? error.message : String(error));
     }

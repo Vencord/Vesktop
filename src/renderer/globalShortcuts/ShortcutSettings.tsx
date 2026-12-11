@@ -21,19 +21,14 @@ import {
 import { classNameFactory, identity } from "@vencord/types/utils";
 import { Modal, openModal, React, Select, useEffect, useState } from "@vencord/types/webpack/common";
 import { SettingsComponent } from "renderer/components/settings/Settings";
-import { onIpcCommand } from "renderer/ipcCommands";
-import { reactiveValue } from "renderer/reactiveState";
 import { useSettings } from "renderer/settings";
 import { isLinux } from "renderer/utils";
-import { IpcCommands } from "shared/IpcEvents";
 import { ACTION_DESCRIPTIONS, KeyBind, KeybindStatus } from "shared/utils/keybind";
 
+import { keybindStatus } from "./keybindStatus";
 import { keysToDisplay, loadKeyboardLayout, recordKeybind } from "./recordKeybind";
 
 const cl = classNameFactory("vcd-shortcuts-");
-
-const keybindStatus = reactiveValue<KeybindStatus | null>(null);
-onIpcCommand(IpcCommands.KEYBINDS_STATUS, (status: KeybindStatus) => (keybindStatus.value = status));
 
 const ACTION_OPTIONS = [
     { label: "Unassigned", value: "unassigned" },
@@ -304,10 +299,6 @@ function ExternalTriggers() {
 
 function KeybindSettings() {
     const status = keybindStatus.use();
-
-    useEffect(() => {
-        VesktopNative.keybinds.getStatus().then(s => (keybindStatus.value = s));
-    }, []);
 
     if (!status) return null;
 

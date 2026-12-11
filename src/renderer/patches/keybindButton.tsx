@@ -5,12 +5,26 @@
  */
 
 import { Button, ErrorBoundary } from "@vencord/types/components";
+import { keybindStatus } from "renderer/globalShortcuts/keybindStatus";
 import { openKeybindsModal } from "renderer/globalShortcuts/ShortcutSettings";
 
 import { addPatch } from "./shared";
 
 addPatch({
     patches: [
+        {
+            find: ".PTT_NO_KEYBIND_WARNING]:{predicate:",
+            replacement: [
+                {
+                    match: /\.PTT_NO_KEYBIND_WARNING\]:\{predicate:\(\)=>/,
+                    replace: "$&!$self.hasPushToTalkBind()&&"
+                },
+                {
+                    match: /STATUS_PAGE_SCHEDULED_MAINTENANCE_ACK:(\i),/,
+                    replace: "$&VESKTOP_PTT_KEYBIND_CHANGED:$1,"
+                }
+            ]
+        },
         {
             find: "#{intl::KEYBIND_IN_BROSWER_NOTICE}",
             replacement: {
@@ -45,6 +59,8 @@ addPatch({
             ]
         }
     ],
+
+    hasPushToTalkBind: () => !!keybindStatus.value?.hasPushToTalkBind,
 
     renderKeybindsButton: ErrorBoundary.wrap(
         () => <Button onClick={() => openKeybindsModal()}>Configure Global Keybinds</Button>,
