@@ -5,23 +5,25 @@
  */
 
 import { ipcMain, IpcMainEvent, IpcMainInvokeEvent, WebFrameMain } from "electron";
-import { DISCORD_HOSTNAMES } from "main/constants";
 import { IpcEvents, UpdaterIpcEvents } from "shared/IpcEvents";
+import { isDiscordUrl } from "shared/utils/isDiscordUrl";
 
 export function validateSender(frame: WebFrameMain | null, event: string) {
-    if (!frame) throw new Error(`ipc[${event}]: No sender frame`);
-    if (!frame.url) return;
-
-    try {
-        var { hostname, protocol } = new URL(frame.url);
-    } catch {
-        throw new Error(`ipc[${event}]: Invalid URL ${frame.url}`);
+    if (!frame) {
+        throw new Error(`ipc[${event}]: No sender frame`);
     }
 
-    if (protocol === "vesktop:") return;
+    const url = URL.parse(frame.url);
+    if (!url) {
+        throw new Error(`ipc[${event}]: Invalid sender URL`);
+    }
 
-    if (!DISCORD_HOSTNAMES.includes(hostname)) {
-        throw new Error(`ipc[${event}]: Disallowed hostname ${hostname}`);
+    if (url.protocol === "vesktop:" && url.host === "static") {
+        return;
+    }
+
+    if (!isDiscordUrl(url)) {
+        throw new Error(`ipc[${event}]: Disallowed origin ${url.origin}`);
     }
 }
 

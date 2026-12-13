@@ -9,7 +9,7 @@ import { randomUUID } from "crypto";
 import { ipcMain } from "electron";
 import { IpcEvents } from "shared/IpcEvents";
 
-import { mainWin } from "./mainWindow";
+import { isMainWindowSender, mainWin } from "./mainWindow";
 
 const resolvers = new Map<string, Record<"resolve" | "reject", (data: any) => void>>();
 
@@ -48,9 +48,16 @@ export function sendRendererCommand<T = any>(message: string, data?: any) {
     return promise;
 }
 
-ipcMain.on(IpcEvents.IPC_COMMAND, (_event, { nonce, ok, data }: IpcResponse) => {
+ipcMain.on(IpcEvents.IPC_COMMAND, (event, response: IpcResponse) => {
+    if (!isMainWindowSender(event) || typeof response?.ok !== "boolean") {
+        return;
+    }
+
+    const { nonce, ok, data } = response;
     const resolver = resolvers.get(nonce);
-    if (!resolver) throw new Error(`Unknown message: ${nonce}`);
+    if (!resolver) {
+        return;
+    }
 
     if (ok) {
         resolver.resolve(data);

@@ -11,6 +11,8 @@ import {
     BrowserWindow,
     BrowserWindowConstructorOptions,
     dialog,
+    IpcMainEvent,
+    IpcMainInvokeEvent,
     Menu,
     MenuItemConstructorOptions,
     MessageBoxOptions,
@@ -22,6 +24,7 @@ import {
 import { IpcCommands, IpcEvents } from "shared/IpcEvents";
 import { debounce } from "shared/utils/debounce";
 import { isTruthy } from "shared/utils/guards";
+import { isDiscordUrl } from "shared/utils/isDiscordUrl";
 import { once } from "shared/utils/once";
 import type { SettingsStore } from "shared/utils/SettingsStore";
 
@@ -35,8 +38,7 @@ import { Settings, State, VencordSettings } from "./settings";
 import { createSplashWindow, getSplashWindow, updateSplashMessage } from "./splash";
 import { destroyTray, initTray } from "./tray";
 import { clearData } from "./utils/clearData";
-import { isDiscordUrl } from "./utils/isDiscordUrl";
-import { handleExternalUrl, makeLinksOpenExternally } from "./utils/makeLinksOpenExternally";
+import { guardDiscordWindow } from "./utils/makeLinksOpenExternally";
 import { relaunch } from "./utils/relaunch";
 import { showWindow } from "./utils/showWindow";
 import { applyDeckKeyboardFix, askToApplySteamLayout, isDeckGameMode } from "./utils/steamOS";
@@ -52,6 +54,14 @@ app.on("before-quit", () => {
 });
 
 export let mainWin: BrowserWindow;
+
+export function isMainWindowSender(event: IpcMainEvent | IpcMainInvokeEvent) {
+    return (
+        event.sender === mainWin?.webContents &&
+        event.senderFrame === event.sender.mainFrame &&
+        isDiscordUrl(event.senderFrame.url)
+    );
+}
 
 function makeSettingsListenerHelpers<O extends object>(o: SettingsStore<O>) {
     const listeners = new Map<(data: any) => void, PropertyKey>();
@@ -300,18 +310,6 @@ function initStaticTitle(win: BrowserWindow) {
     });
 }
 
-function initNavigationGuard(win: BrowserWindow) {
-    const onNavigate = (e: Electron.Event<{ url: string; isMainFrame: boolean }>) => {
-        if (!e.isMainFrame || isDiscordUrl(e.url)) return;
-
-        e.preventDefault();
-        handleExternalUrl(e.url);
-    };
-
-    win.webContents.on("will-navigate", onNavigate);
-    win.webContents.on("will-redirect", onNavigate);
-}
-
 function getWindowBoundsOptions(): BrowserWindowConstructorOptions {
     // We want the default window behaviour to apply in game mode since it expects everything to be fullscreen and maximized.
     if (isDeckGameMode) return {};
@@ -444,8 +442,7 @@ function createMainWindow() {
         initTray(win, q => (isQuitting = q));
 
     initMenuBar(win);
-    makeLinksOpenExternally(win);
-    initNavigationGuard(win);
+    guardDiscordWindow(win);
     initSettingsListeners(win);
     initSpellCheck(win);
     initDevtoolsListeners(win);

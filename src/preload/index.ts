@@ -5,6 +5,7 @@
  */
 
 import { contextBridge, ipcRenderer, webFrame } from "electron/renderer";
+import { isDiscordUrl } from "shared/utils/isDiscordUrl";
 
 import { IpcEvents } from "../shared/IpcEvents";
 import { VesktopNative } from "./VesktopNative";
@@ -86,7 +87,7 @@ async function checkDiscordStartup() {
 }
 
 // Electron also runs this preload on Chromium's error page while Vesktop retries the navigation.
-if (location.protocol === "https:") {
+if (window === window.top && isDiscordUrl(location.href)) {
     contextBridge.exposeInMainWorld("VesktopNative", VesktopNative);
     Promise.all([checkDiscordStartup(), loadRenderer()]).catch(error => {
         console.error("Failed to initialize the Vesktop renderer:", error);

@@ -7,8 +7,6 @@
 import { BrowserWindow, BrowserWindowConstructorOptions } from "electron";
 import { Settings } from "main/settings";
 
-import { handleExternalUrl } from "./makeLinksOpenExternally";
-
 const ALLOWED_FEATURES = new Set([
     "width",
     "height",
@@ -102,12 +100,6 @@ export function setupPopout(win: BrowserWindow, key: string) {
     win.setMenuBarVisibility(false);
 
     PopoutWindows.set(key, win);
-
-    /* win.webContents.on("will-navigate", (evt, url) => {
-        // maybe prevent if not origin match
-    })*/
-
-    win.webContents.setWindowOpenHandler(({ url }) => handleExternalUrl(url));
 
     win.once("closed", () => {
         win.removeAllListeners();

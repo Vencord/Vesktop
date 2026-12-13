@@ -9,11 +9,11 @@ import { release } from "os";
 import { desktopCapturer, session, Streams } from "electron";
 import type { StreamPick } from "renderer/components/ScreenSharePicker";
 import { IpcCommands, IpcEvents } from "shared/IpcEvents";
+import { isDiscordUrl } from "shared/utils/isDiscordUrl";
 
 import { IS_WAYLAND } from "./constants";
 import { sendRendererCommand } from "./ipcCommands";
 import { handle } from "./utils/ipcWrappers";
-import { isDiscordUrl } from "./utils/isDiscordUrl";
 
 const supportsLoopbackWithoutChrome = process.platform === "win32" && Number(release().split(".").pop()) >= 19045;
 
@@ -36,8 +36,10 @@ export function registerScreenShareHandler() {
     });
 
     session.defaultSession.setDisplayMediaRequestHandler(async (request, callback) => {
-        // the handler applies to the whole session, so other sites (e.g. opened via openLinksWithElectron) would get our picker
-        if (!isDiscordUrl(request.frame?.top?.url)) return callback(null);
+        const { frame, securityOrigin } = request;
+        if (!frame || frame.parent || !isDiscordUrl(frame.url) || !isDiscordUrl(securityOrigin)) {
+            return callback(null);
+        }
 
         // request full resolution on wayland right away because we always only end up with one result anyway
         const width = IS_WAYLAND ? 1920 : 176;

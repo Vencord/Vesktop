@@ -5,24 +5,52 @@
  */
 
 import { session, systemPreferences } from "electron";
+import { isDiscordUrl } from "shared/utils/isDiscordUrl";
 
-import { isDiscordUrl } from "./utils/isDiscordUrl";
+const DISCORD_PERMISSIONS = new Set([
+    "clipboard-read",
+    "clipboard-sanitized-write",
+    "display-capture",
+    "fullscreen",
+    "media",
+    "notifications",
+    "speaker-selection"
+]);
 
-// Electron grants every permission by default. Only allow them for Discord, not for other sites
-// (e.g. opened via openLinksWithElectron) or our own views
+function isPermissionAllowed(
+    permission: string,
+    requestingUrl: string,
+    isMainFrame: boolean,
+    embeddingOrigin?: string
+) {
+    if (!isMainFrame) {
+        return permission === "fullscreen" && !!embeddingOrigin && isDiscordUrl(embeddingOrigin);
+    }
+
+    return DISCORD_PERMISSIONS.has(permission) && isDiscordUrl(requestingUrl);
+}
+
 export function registerMediaPermissionsHandler() {
-    // webContents is null for some checks (e.g. notifications and cross-origin subframes), so go by origin
-    session.defaultSession.setPermissionCheckHandler((_webContents, _permission, requestingOrigin, details) =>
-        isDiscordUrl(details.embeddingOrigin ?? requestingOrigin)
-    );
+    session.defaultSession.setPermissionCheckHandler((_webContents, permission, requestingOrigin, details) => {
+        // Electron can check notification access without a document or frame.
+        if (permission === "notifications" && !details.requestingUrl) {
+            return (
+                isDiscordUrl(requestingOrigin) && (!details.embeddingOrigin || isDiscordUrl(details.embeddingOrigin))
+            );
+        }
 
-    session.defaultSession.setPermissionRequestHandler(async (webContents, _permission, callback, details) => {
-        // check the top level url so that frames embedded by Discord (e.g. YouTube) keep working
-        if (!isDiscordUrl(webContents.getURL())) return callback(false);
+        return isPermissionAllowed(permission, requestingOrigin, details.isMainFrame, details.embeddingOrigin);
+    });
+
+    session.defaultSession.setPermissionRequestHandler(async (webContents, permission, callback, details) => {
+        const { requestingUrl, isMainFrame } = details;
+        if (!isPermissionAllowed(permission, requestingUrl, isMainFrame, webContents.getURL())) {
+            return callback(false);
+        }
 
         let granted = true;
 
-        if (process.platform === "darwin" && "mediaTypes" in details) {
+        if (process.platform === "darwin" && permission === "media" && "mediaTypes" in details) {
             if (details.mediaTypes?.includes("audio")) {
                 granted &&= await systemPreferences.askForMediaAccess("microphone");
             }
