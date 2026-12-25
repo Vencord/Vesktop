@@ -6,9 +6,9 @@
 
 import { Logger } from "@vencord/types/utils";
 import { FluxDispatcher } from "@vencord/types/webpack/common";
-import { currentSettings } from "renderer/components/ScreenSharePicker";
+import { currentSettings, openMissingAudioPermissionModal } from "renderer/components/ScreenSharePicker";
 import { State } from "renderer/settings";
-import { isLinux } from "renderer/utils";
+import { isLinux, isMac } from "renderer/utils";
 
 import { addPatch } from "./shared";
 
@@ -204,6 +204,12 @@ navigator.mediaDevices.getDisplayMedia = async function (opts) {
         resolution,
         frameRate
     });
+
+    const audioTrack = stream.getAudioTracks()[0];
+    if (isMac && audioTrack?.readyState === "ended") {
+        stream.removeTrack(audioTrack);
+        openMissingAudioPermissionModal();
+    }
 
     const virtmicId = isLinux && (await getVirtmic());
     if (virtmicId) {

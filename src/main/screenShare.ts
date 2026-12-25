@@ -13,15 +13,32 @@ import { isDiscordUrl } from "shared/utils/isDiscordUrl";
 
 import { IS_WAYLAND } from "./constants";
 import { sendRendererCommand } from "./ipcCommands";
-import { handle } from "./utils/ipcWrappers";
+import { handle, handleSync } from "./utils/ipcWrappers";
 
-const supportsLoopbackWithoutChrome = process.platform === "win32" && Number(release().split(".").pop()) >= 19045;
+function getSystemAudioDevice() {
+    if (process.platform === "win32") {
+        const build = Number(release().split(".").pop());
+        return build >= 19045 ? "loopbackWithoutChrome" : "loopback";
+    }
+
+    if (process.platform === "darwin") {
+        const [major, minor] = process.getSystemVersion().split(".").map(Number);
+        const hasCoreAudioTaps = major > 14 || (major === 14 && minor >= 2);
+        if (hasCoreAudioTaps) return "loopbackWithoutChrome";
+    }
+
+    return null;
+}
+
+const systemAudioDevice = getSystemAudioDevice();
 
 // Sources shown in the currently open picker. Only serve thumbnails for these,
 // otherwise the renderer could silently take screenshots of any window or screen
 let pickerSourceIds = new Set<string>();
 
 export function registerScreenShareHandler() {
+    handleSync(IpcEvents.CAPTURER_SUPPORTS_SYSTEM_AUDIO, () => systemAudioDevice !== null);
+
     handle(IpcEvents.CAPTURER_GET_LARGE_THUMBNAIL, async (_, id: string) => {
         if (!pickerSourceIds.has(id)) return;
 
@@ -97,9 +114,9 @@ export function registerScreenShareHandler() {
         const streams: Streams = {
             video: source
         };
-        if (choice.audio && process.platform === "win32") {
+        if (choice.audio && systemAudioDevice) {
             // @ts-expect-error loopbackWithoutChrome is real but not documented
-            streams.audio = supportsLoopbackWithoutChrome ? "loopbackWithoutChrome" : "loopback";
+            streams.audio = systemAudioDevice;
         }
 
         callback(streams);
