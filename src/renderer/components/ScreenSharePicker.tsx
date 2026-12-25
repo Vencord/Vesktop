@@ -31,7 +31,7 @@ import {
 import { Node } from "@vencord/venmic";
 import type { Dispatch, SetStateAction } from "react";
 import { State, useSettings, useVesktopState } from "renderer/settings";
-import { isLinux, isWindows } from "renderer/utils";
+import { isLinux, isMac } from "renderer/utils";
 
 import { SimpleErrorBoundary } from "./SimpleErrorBoundary";
 
@@ -149,6 +149,20 @@ export function openScreenSharePicker(screens: Source[], skipPicker: boolean) {
             }
         );
     });
+}
+
+export function openMissingAudioPermissionModal() {
+    openModal(props => (
+        <Modal {...props} title="Your stream has no audio">
+            <Paragraph>
+                macOS is not letting Vesktop record system audio. Your stream is still running, but without sound.
+            </Paragraph>
+            <Paragraph className={Margins.top16}>
+                To fix this, open System Settings, go to Privacy & Security &gt; Screen & System Audio Recording and
+                allow Vesktop. Then restart Vesktop and start streaming again.
+            </Paragraph>
+        </Modal>
+    ));
 }
 
 function ScreenPicker({ screens, chooseScreen }: { screens: Source[]; chooseScreen: (id: string) => void }) {
@@ -408,9 +422,14 @@ function StreamSettingsUi({
                                 a much sharper and clearer image.
                             </Paragraph>
                         </div>
-                        {isWindows && (
+                        {VesktopNative.capturer.supportsSystemAudio() && (
                             <FormSwitch
                                 title="Stream With Audio"
+                                description={
+                                    isMac
+                                        ? "Shares the sound of all apps except Vesktop, even if you only stream one window."
+                                        : undefined
+                                }
                                 hideBorder
                                 value={settings.audio}
                                 onChange={checked => setSettings(s => ({ ...s, audio: checked }))}
@@ -687,7 +706,7 @@ function ModalComponent({
     const [selected, setSelected] = useState<string | undefined>(skipPicker ? screens[0].id : void 0);
     const [settings, setSettings] = useState<StreamSettings>({
         contentHint: "motion",
-        audio: true,
+        audio: !isMac,
         includeSources: "None"
     });
     useVesktopState().screenshareQuality ??= {

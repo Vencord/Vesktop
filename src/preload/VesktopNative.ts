@@ -83,7 +83,8 @@ export const VesktopNative = {
         }
     },
     capturer: {
-        getLargeThumbnail: (id: string) => invoke<string>(IpcEvents.CAPTURER_GET_LARGE_THUMBNAIL, id)
+        getLargeThumbnail: (id: string) => invoke<string>(IpcEvents.CAPTURER_GET_LARGE_THUMBNAIL, id),
+        supportsSystemAudio: () => sendSync<boolean>(IpcEvents.CAPTURER_SUPPORTS_SYSTEM_AUDIO)
     },
     /** only available on Linux. */
     virtmic: {
